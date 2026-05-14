@@ -1,0 +1,2326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Axiom Terminal — Quant-Powered Small-Cap Scanner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ─── Reset & Base ─────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; font-size: 16px; }
+  body {
+    background: #080C10;
+    color: #C8D6E5;
+    font-family: 'Space Grotesk', sans-serif;
+    overflow-x: hidden;
+    line-height: 1.6;
+  }
+  :root {
+    --cyan: #00F5C4;
+    --cyan-dim: rgba(0,245,196,0.15);
+    --cyan-glow: 0 0 20px rgba(0,245,196,0.4);
+    --amber: #F5A623;
+    --amber-dim: rgba(245,166,35,0.15);
+    --bg: #080C10;
+    --bg2: #0D1117;
+    --bg3: #111820;
+    --border: rgba(255,255,255,0.07);
+    --text: #C8D6E5;
+    --text-dim: #6B7A8D;
+    --mono: 'JetBrains Mono', monospace;
+  }
+
+  /* ─── Scrollbar ─────────────────────────────────────── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: rgba(0,245,196,0.3); border-radius: 3px; }
+
+  /* ─── Utility ───────────────────────────────────────── */
+  .mono { font-family: var(--mono); }
+  .cyan { color: var(--cyan); }
+  .amber { color: var(--amber); }
+  .dim { color: var(--text-dim); }
+  .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+  .section { padding: 100px 0; }
+  .section-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--cyan);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .section-title {
+    font-size: clamp(28px, 4vw, 44px);
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.2;
+    margin-bottom: 16px;
+  }
+  .section-sub {
+    font-size: 16px;
+    color: var(--text-dim);
+    max-width: 560px;
+    margin-bottom: 60px;
+  }
+
+  /* Scanline texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ─── NAV ───────────────────────────────────────────── */
+  #nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 1000;
+    background: transparent;
+    transition: background 0.3s, border-bottom 0.3s, backdrop-filter 0.3s;
+    padding: 0 24px;
+  }
+  #nav.scrolled {
+    background: rgba(8,12,16,0.92);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+  }
+  .nav-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .nav-logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .logo-mark {
+    width: 32px;
+    height: 32px;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .logo-mark svg { width: 100%; height: 100%; }
+  .logo-text-wrap { display: flex; align-items: baseline; gap: 6px; }
+  .logo-axiom {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 18px;
+    color: #fff;
+    letter-spacing: 2px;
+  }
+  .logo-terminal {
+    font-family: var(--mono);
+    font-weight: 400;
+    font-size: 13px;
+    color: var(--cyan);
+    letter-spacing: 1px;
+    opacity: 0.8;
+  }
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+    list-style: none;
+  }
+  .nav-links a {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-dim);
+    text-decoration: none;
+    letter-spacing: 0.5px;
+    transition: color 0.2s;
+    text-transform: uppercase;
+  }
+  .nav-links a:hover { color: var(--cyan); }
+  .nav-cta {
+    background: var(--cyan);
+    color: #080C10 !important;
+    padding: 8px 18px;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    letter-spacing: 1.5px !important;
+    text-transform: uppercase;
+    transition: box-shadow 0.2s, transform 0.1s !important;
+    cursor: pointer;
+  }
+  .nav-cta:hover {
+    box-shadow: var(--cyan-glow) !important;
+    transform: translateY(-1px);
+    color: #080C10 !important;
+  }
+  .hamburger {
+    display: none;
+    flex-direction: column;
+    gap: 5px;
+    cursor: pointer;
+    padding: 4px;
+  }
+  .hamburger span {
+    display: block;
+    width: 22px;
+    height: 2px;
+    background: var(--text-dim);
+    transition: 0.3s;
+  }
+
+  /* ─── TICKER TAPE ────────────────────────────────────── */
+  .ticker-tape-wrap {
+    position: fixed;
+    top: 64px;
+    left: 0; right: 0;
+    z-index: 999;
+    background: rgba(0,245,196,0.06);
+    border-bottom: 1px solid rgba(0,245,196,0.1);
+    overflow: hidden;
+    height: 28px;
+    display: flex;
+    align-items: center;
+  }
+  .ticker-tape {
+    display: flex;
+    animation: ticker 40s linear infinite;
+    white-space: nowrap;
+    align-items: center;
+  }
+  .ticker-tape-wrap:hover .ticker-tape { animation-play-state: paused; }
+  .ticker-item {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 0 28px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-dim);
+  }
+  .ticker-item .t-sym { color: #fff; font-weight: 600; }
+  .ticker-item .t-pos { color: var(--cyan); }
+  .ticker-item .t-neg { color: #FF5252; }
+  .ticker-dot { width: 3px; height: 3px; border-radius: 50%; background: var(--border); }
+  @keyframes ticker {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+
+  /* ─── HERO ──────────────────────────────────────────── */
+  #hero {
+    min-height: 100vh;
+    padding-top: 92px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+  /* Animated grid background */
+  .hero-grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,245,196,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,196,0.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+  }
+  .hero-grid::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 70% 60% at 50% 50%, transparent 30%, #080C10 100%);
+  }
+  /* Floating ticker cards */
+  .hero-floats {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .float-card {
+    position: absolute;
+    background: rgba(13,17,23,0.9);
+    border: 1px solid rgba(0,245,196,0.2);
+    border-radius: 6px;
+    padding: 10px 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    backdrop-filter: blur(8px);
+    animation: floatUp 12s linear infinite;
+    opacity: 0;
+  }
+  .float-card .fc-sym { font-weight: 700; color: #fff; font-size: 13px; }
+  .float-card .fc-score { color: var(--text-dim); font-size: 10px; margin-top: 2px; }
+  .float-card .fc-change { margin-top: 4px; font-size: 12px; }
+  .float-card.up .fc-change { color: var(--cyan); }
+  .float-card.down .fc-change { color: #FF5252; }
+  .float-card:nth-child(1) { left: 5%; animation-delay: 0s; animation-duration: 14s; }
+  .float-card:nth-child(2) { left: 18%; animation-delay: 3s; animation-duration: 16s; }
+  .float-card:nth-child(3) { left: 75%; animation-delay: 1.5s; animation-duration: 13s; }
+  .float-card:nth-child(4) { left: 85%; animation-delay: 5s; animation-duration: 18s; }
+  .float-card:nth-child(5) { left: 45%; animation-delay: 7s; animation-duration: 15s; }
+  .float-card:nth-child(6) { left: 60%; animation-delay: 2s; animation-duration: 17s; }
+  .float-card:nth-child(7) { left: 33%; animation-delay: 9s; animation-duration: 14s; }
+  @keyframes floatUp {
+    0%   { transform: translateY(110vh); opacity: 0; }
+    5%   { opacity: 1; }
+    90%  { opacity: 1; }
+    100% { transform: translateY(-20vh); opacity: 0; }
+  }
+
+  .hero-content {
+    position: relative;
+    z-index: 2;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 24px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 60px;
+    align-items: center;
+  }
+  .hero-left {}
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--cyan-dim);
+    border: 1px solid rgba(0,245,196,0.25);
+    padding: 5px 12px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: 28px;
+  }
+  .hero-badge-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--cyan);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+  .hero-h1 {
+    font-size: clamp(32px, 5vw, 60px);
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.1;
+    letter-spacing: -1px;
+    margin-bottom: 24px;
+  }
+  .hero-h1 em {
+    font-style: normal;
+    color: var(--cyan);
+    position: relative;
+  }
+  .hero-sub {
+    font-size: 16px;
+    color: var(--text-dim);
+    line-height: 1.7;
+    max-width: 520px;
+    margin-bottom: 40px;
+  }
+  .hero-ctas {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .btn-primary {
+    background: var(--cyan);
+    color: #080C10;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 14px 28px;
+    border: none;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: box-shadow 0.2s, transform 0.15s;
+  }
+  .btn-primary:hover {
+    box-shadow: var(--cyan-glow);
+    transform: translateY(-2px);
+  }
+  .btn-ghost {
+    background: transparent;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 13px 28px;
+    border: 1px solid rgba(255,255,255,0.15);
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .btn-ghost:hover { border-color: var(--cyan); color: var(--cyan); }
+
+  /* Hero Terminal Mockup */
+  .hero-terminal {
+    position: relative;
+    z-index: 2;
+  }
+  .terminal-window {
+    background: #0D1117;
+    border: 1px solid rgba(0,245,196,0.2);
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.6), 0 0 60px rgba(0,245,196,0.05);
+  }
+  .terminal-bar {
+    background: #161C24;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .t-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .t-dot.red { background: #FF5F56; }
+  .t-dot.yellow { background: #FFBD2E; }
+  .t-dot.green { background: #27C93F; }
+  .terminal-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-left: 8px;
+    flex: 1;
+    text-align: center;
+  }
+  .terminal-body { padding: 20px; }
+  .t-line {
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.9;
+    display: flex;
+    gap: 12px;
+  }
+  .t-line .t-label { color: var(--text-dim); min-width: 140px; }
+  .t-line .t-val { color: #fff; }
+  .t-line .t-val.cyan-val { color: var(--cyan); font-weight: 600; }
+  .t-line .t-val.amber-val { color: var(--amber); font-weight: 600; }
+  .t-line .t-val.green-val { color: #4ADE80; }
+  .t-divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 14px 0;
+  }
+  .t-score-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .t-score-big {
+    font-family: var(--mono);
+    font-size: 36px;
+    font-weight: 700;
+    color: var(--cyan);
+    line-height: 1;
+  }
+  .t-score-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--cyan);
+    text-transform: uppercase;
+    background: var(--cyan-dim);
+    border: 1px solid rgba(0,245,196,0.3);
+    padding: 4px 8px;
+    animation: glowPulse 2.5s ease-in-out infinite;
+  }
+  @keyframes glowPulse {
+    0%, 100% { box-shadow: 0 0 6px rgba(0,245,196,0.3); }
+    50% { box-shadow: 0 0 18px rgba(0,245,196,0.6); }
+  }
+  .t-factor-bar { margin-top: 14px; }
+  .t-factor-row { margin-bottom: 10px; }
+  .t-factor-header {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+  }
+  .t-factor-header span:last-child { color: var(--cyan); }
+  .t-bar-track {
+    height: 3px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .t-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--cyan), rgba(0,245,196,0.5));
+    border-radius: 2px;
+    animation: barGrow 1.5s ease-out forwards;
+    transform-origin: left;
+  }
+  @keyframes barGrow {
+    from { width: 0 !important; }
+    to { width: var(--w); }
+  }
+
+  /* ─── STATS BAR ──────────────────────────────────────── */
+  #stats-bar {
+    background: linear-gradient(90deg, #0D1117 0%, #111820 50%, #0D1117 100%);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 36px 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  #stats-bar::before {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 40%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    animation: scanLine 4s linear infinite;
+  }
+  @keyframes scanLine {
+    0% { left: -40%; }
+    100% { left: 140%; }
+  }
+  .stats-grid {
+    max-width: 1100px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 20px;
+    text-align: center;
+  }
+  .stat-item {}
+  .stat-num {
+    font-family: var(--mono);
+    font-size: clamp(28px, 3.5vw, 44px);
+    font-weight: 700;
+    color: var(--cyan);
+    line-height: 1;
+    display: block;
+    letter-spacing: -1px;
+  }
+  .stat-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-top: 8px;
+    display: block;
+  }
+
+  /* ─── FEATURES GRID ──────────────────────────────────── */
+  #features { background: var(--bg); }
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    margin-top: 60px;
+  }
+  .feature-card {
+    background: var(--bg2);
+    padding: 36px 32px;
+    position: relative;
+    transition: background 0.25s;
+    cursor: default;
+    border-left: 3px solid transparent;
+    overflow: hidden;
+  }
+  .feature-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, var(--cyan-dim) 0%, transparent 60%);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .feature-card:hover {
+    background: var(--bg3);
+    border-left-color: var(--cyan);
+    transform: translateY(-2px);
+  }
+  .feature-card:hover::before { opacity: 1; }
+  .feature-icon {
+    width: 44px;
+    height: 44px;
+    background: var(--cyan-dim);
+    border: 1px solid rgba(0,245,196,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 20px;
+    position: relative;
+    z-index: 1;
+  }
+  .feature-icon svg { color: var(--cyan); }
+  .feature-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 10px;
+    position: relative;
+    z-index: 1;
+  }
+  .feature-desc {
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.65;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ─── HOW IT WORKS ───────────────────────────────────── */
+  #how {
+    background: var(--bg);
+    position: relative;
+  }
+  .steps-wrapper {
+    position: relative;
+    margin-top: 60px;
+  }
+  .steps-track {
+    display: flex;
+    justify-content: space-between;
+    position: relative;
+    gap: 0;
+  }
+  /* Connector line */
+  .steps-track::before {
+    content: '';
+    position: absolute;
+    top: 28px;
+    left: 60px;
+    right: 60px;
+    height: 1px;
+    background: rgba(255,255,255,0.07);
+    z-index: 0;
+  }
+  /* Traveling pulse on connector */
+  .steps-track::after {
+    content: '';
+    position: absolute;
+    top: 25px;
+    left: 60px;
+    width: 60px;
+    height: 7px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    border-radius: 4px;
+    z-index: 1;
+    animation: pulse-travel 3s linear infinite;
+    opacity: 0.8;
+  }
+  @keyframes pulse-travel {
+    0%   { transform: translateX(0); opacity: 0; }
+    10%  { opacity: 1; }
+    90%  { opacity: 1; }
+    100% { transform: translateX(calc(100vw - 300px)); opacity: 0; }
+  }
+  .step {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    position: relative;
+    padding: 0 12px;
+  }
+  .step-num {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--bg2);
+    border: 1px solid rgba(0,245,196,0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--cyan);
+    position: relative;
+    z-index: 2;
+    margin-bottom: 24px;
+    transition: background 0.3s, box-shadow 0.3s;
+    flex-shrink: 0;
+  }
+  .step:hover .step-num {
+    background: var(--cyan-dim);
+    box-shadow: var(--cyan-glow);
+  }
+  .step-icon {
+    font-size: 18px;
+    margin-bottom: 14px;
+    display: block;
+  }
+  .step-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 10px;
+    letter-spacing: 0.3px;
+  }
+  .step-desc {
+    font-size: 12px;
+    color: var(--text-dim);
+    line-height: 1.65;
+  }
+
+  /* ─── SIGNAL ENGINE ──────────────────────────────────── */
+  #signal { background: var(--bg2); }
+  .signal-grid {
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 60px;
+    align-items: start;
+    margin-top: 60px;
+  }
+  /* Factor table */
+  .factor-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .factor-table thead tr {
+    background: rgba(0,245,196,0.1);
+    border-bottom: 1px solid rgba(0,245,196,0.3);
+  }
+  .factor-table th {
+    text-align: left;
+    padding: 10px 14px;
+    color: var(--cyan);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+  .factor-table td {
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    vertical-align: top;
+  }
+  .factor-table tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+  .factor-table tr:hover td { background: var(--cyan-dim); }
+  .factor-table td:first-child { color: #fff; font-weight: 500; }
+  .factor-table td:last-child { color: var(--cyan); font-size: 10px; }
+
+  /* Score Dial */
+  .score-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 28px;
+  }
+  .dial-wrap {
+    position: relative;
+    width: 220px;
+    height: 220px;
+  }
+  .dial-wrap svg {
+    transform: rotate(-90deg);
+    filter: drop-shadow(0 0 20px rgba(0,245,196,0.3));
+  }
+  .dial-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .dial-num {
+    font-family: var(--mono);
+    font-size: 52px;
+    font-weight: 700;
+    color: var(--cyan);
+    line-height: 1;
+    animation: glowPulse 3s ease-in-out infinite;
+  }
+  .dial-denom {
+    font-family: var(--mono);
+    font-size: 16px;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+  .dial-tag {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--cyan);
+    background: var(--cyan-dim);
+    border: 1px solid rgba(0,245,196,0.3);
+    padding: 3px 10px;
+    margin-top: 8px;
+    animation: glowPulse 2s ease-in-out infinite;
+  }
+  .score-factors { width: 100%; }
+  .sf-row { margin-bottom: 14px; }
+  .sf-header {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+    margin-bottom: 6px;
+  }
+  .sf-name { color: var(--text-dim); }
+  .sf-val { color: var(--cyan); font-weight: 600; }
+  .sf-track {
+    height: 4px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .sf-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--cyan), rgba(0,245,196,0.4));
+    border-radius: 2px;
+    transition: width 1.5s ease;
+    width: 0;
+  }
+  .sf-fill.loaded { width: var(--w); }
+
+  /* ─── SAMPLE SIGNAL CARD ─────────────────────────────── */
+  #sample { background: var(--bg); }
+  .signal-card-outer {
+    max-width: 760px;
+    margin: 60px auto 0;
+    background: var(--bg2);
+    border: 1px solid rgba(0,245,196,0.3);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 60px 100px rgba(0,0,0,0.5), 0 0 80px rgba(0,245,196,0.06);
+    position: relative;
+  }
+  .signal-card-outer::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    animation: topGlow 3s linear infinite;
+  }
+  @keyframes topGlow {
+    0%, 100% { opacity: 0.5; }
+    50% { opacity: 1; }
+  }
+  .sc-header {
+    background: linear-gradient(90deg, rgba(0,245,196,0.08) 0%, transparent 100%);
+    padding: 24px 28px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sc-ticker {
+    font-family: var(--mono);
+    font-size: 32px;
+    font-weight: 700;
+    color: #fff;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .sc-ticker span { font-size: 14px; color: var(--text-dim); font-weight: 400; }
+  .sc-badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--cyan);
+    background: var(--cyan-dim);
+    border: 1px solid rgba(0,245,196,0.4);
+    padding: 5px 14px;
+    font-weight: 700;
+    animation: glowPulse 2s ease-in-out infinite;
+  }
+  .sc-score-wrap { display: flex; align-items: center; gap: 16px; }
+  .sc-score {
+    font-family: var(--mono);
+    font-size: 48px;
+    font-weight: 700;
+    color: var(--cyan);
+    line-height: 1;
+  }
+  .sc-score-sub { font-family: var(--mono); font-size: 11px; color: var(--text-dim); }
+  .sc-body { padding: 28px; }
+  .sc-meta {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    margin-bottom: 28px;
+  }
+  .sc-meta-item {
+    background: var(--bg3);
+    padding: 14px 16px;
+    text-align: center;
+  }
+  .sc-meta-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+  .sc-meta-val {
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 600;
+    color: #fff;
+  }
+  .sc-factors { margin-bottom: 28px; }
+  .sc-factors-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 16px;
+  }
+  .sc-factor-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 12px;
+  }
+  .sc-factor-name {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text);
+    min-width: 180px;
+  }
+  .sc-factor-bar-wrap { flex: 1; position: relative; }
+  .sc-factor-track {
+    height: 6px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .sc-factor-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--cyan), rgba(0,245,196,0.5));
+    border-radius: 3px;
+    transition: width 1.8s cubic-bezier(0.4, 0, 0.2, 1);
+    width: 0;
+  }
+  .sc-factor-fill.loaded { width: var(--w); }
+  .sc-factor-score {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--cyan);
+    font-weight: 600;
+    min-width: 36px;
+    text-align: right;
+  }
+  .sc-regime {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--amber-dim);
+    border: 1px solid rgba(245,166,35,0.25);
+    padding: 12px 16px;
+    margin-bottom: 20px;
+  }
+  .sc-regime-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); animation: pulse 2s ease-in-out infinite; flex-shrink: 0; }
+  .sc-regime-text { font-family: var(--mono); font-size: 12px; }
+  .sc-regime-label { color: var(--amber); font-weight: 600; }
+  .sc-regime-val { color: var(--text-dim); }
+  .sc-rationale {
+    background: rgba(255,255,255,0.03);
+    border-left: 3px solid var(--cyan);
+    padding: 14px 18px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text);
+    line-height: 1.7;
+  }
+  .sc-rationale strong { color: #fff; }
+
+  /* ─── DASHBOARD PREVIEW ──────────────────────────────── */
+  #dashboard { background: var(--bg2); }
+  .browser-window {
+    background: #0A0E13;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 60px 100px rgba(0,0,0,0.6);
+    margin-top: 60px;
+    position: relative;
+  }
+  .browser-bar {
+    background: #161C24;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .browser-dots { display: flex; gap: 6px; }
+  .browser-url {
+    flex: 1;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 5px 12px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    margin: 0 16px;
+  }
+  .browser-content {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+    gap: 1px;
+    background: var(--border);
+    padding: 0;
+    min-height: 380px;
+  }
+  .dash-panel {
+    background: var(--bg);
+    padding: 20px;
+    position: relative;
+  }
+  .dash-panel-title {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .dash-panel-title::before {
+    content: '';
+    display: block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--cyan);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  /* Watchlist table */
+  .mini-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11px; }
+  .mini-table thead tr { border-bottom: 1px solid var(--border); }
+  .mini-table th { padding: 4px 8px; color: var(--text-dim); font-size: 9px; letter-spacing: 1px; text-transform: uppercase; text-align: left; font-weight: 500; }
+  .mini-table td { padding: 8px 8px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--text); }
+  .mini-table td:first-child { color: #fff; font-weight: 600; }
+  .mini-score { font-weight: 700; }
+  .score-high { color: var(--cyan); }
+  .score-mid { color: var(--amber); }
+  /* IC Chart */
+  .ic-chart { display: flex; align-items: flex-end; gap: 6px; height: 100px; padding-top: 20px; }
+  .ic-bar {
+    flex: 1;
+    background: var(--cyan-dim);
+    border-top: 2px solid var(--cyan);
+    border-radius: 2px 2px 0 0;
+    position: relative;
+    transition: background 0.2s;
+    animation: barRise 0.8s ease-out backwards;
+  }
+  .ic-bar:hover { background: rgba(0,245,196,0.25); }
+  @keyframes barRise { from { height: 0 !important; } }
+  .ic-bar::after {
+    content: attr(data-label);
+    position: absolute;
+    bottom: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: var(--mono);
+    font-size: 8px;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  /* Regime badge */
+  .regime-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--amber-dim);
+    border: 1px solid rgba(245,166,35,0.3);
+    padding: 8px 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--amber);
+    font-weight: 600;
+    letter-spacing: 1px;
+    margin-top: 8px;
+  }
+  .regime-badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); animation: pulse 2s ease-in-out infinite; }
+  /* Conviction panel */
+  .conviction-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .conviction-item:last-child { border-bottom: none; }
+  .conv-sym { font-family: var(--mono); font-size: 14px; font-weight: 700; color: #fff; min-width: 50px; }
+  .conv-score {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--cyan);
+    font-weight: 700;
+    background: var(--cyan-dim);
+    border: 1px solid rgba(0,245,196,0.2);
+    padding: 2px 8px;
+  }
+  .conv-desc { font-family: var(--mono); font-size: 10px; color: var(--text-dim); flex: 1; }
+  .conv-arrow { color: var(--cyan); font-size: 12px; }
+  /* Callout labels */
+  .callout-label {
+    position: absolute;
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--cyan);
+    background: rgba(8,12,16,0.9);
+    border: 1px solid rgba(0,245,196,0.3);
+    padding: 4px 10px;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  /* ─── PRICING ────────────────────────────────────────── */
+  #pricing { background: var(--bg); }
+  .pricing-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    max-width: 800px;
+    margin: 60px auto 0;
+  }
+  .pricing-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    padding: 40px 36px;
+    position: relative;
+    transition: transform 0.2s;
+  }
+  .pricing-card:hover { transform: translateY(-4px); }
+  .pricing-card.featured {
+    border-color: rgba(0,245,196,0.4);
+    box-shadow: 0 0 60px rgba(0,245,196,0.07);
+  }
+  .pricing-badge {
+    position: absolute;
+    top: -1px; right: 24px;
+    background: var(--cyan);
+    color: #080C10;
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 4px 12px;
+  }
+  .pricing-tier {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 20px;
+  }
+  .pricing-num {
+    font-family: var(--mono);
+    font-size: 52px;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1;
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .pricing-num sup {
+    font-size: 22px;
+    margin-top: 10px;
+    color: var(--text-dim);
+    font-weight: 400;
+  }
+  .pricing-num sub {
+    font-size: 14px;
+    color: var(--text-dim);
+    font-weight: 400;
+    align-self: flex-end;
+    margin-bottom: 8px;
+  }
+  .pricing-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 28px 0;
+  }
+  .pricing-features { list-style: none; margin-bottom: 32px; }
+  .pricing-features li {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+    padding: 7px 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+  }
+  .pricing-features li::before {
+    content: '→';
+    color: var(--cyan);
+    flex-shrink: 0;
+    margin-top: 0;
+  }
+  .pricing-features li.featured-feat { color: var(--text); }
+  .pricing-note {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    text-align: center;
+    margin-top: 16px;
+    letter-spacing: 0.5px;
+  }
+
+  /* ─── FOOTER ─────────────────────────────────────────── */
+  #footer {
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+    padding: 48px 24px;
+  }
+  .footer-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 24px;
+  }
+  .footer-logo { display: flex; align-items: center; gap: 10px; }
+  .footer-tagline {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 6px;
+  }
+  .footer-links {
+    display: flex;
+    gap: 28px;
+    list-style: none;
+  }
+  .footer-links a {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    text-decoration: none;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: color 0.2s;
+  }
+  .footer-links a:hover { color: var(--cyan); }
+  .footer-social { display: flex; gap: 16px; }
+  .social-link {
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-dim);
+    text-decoration: none;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .social-link:hover { border-color: var(--cyan); color: var(--cyan); }
+  .footer-bottom {
+    max-width: 1200px;
+    margin: 32px auto 0;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    text-align: center;
+  }
+  .disclaimer {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    opacity: 0.6;
+    letter-spacing: 0.3px;
+  }
+
+  /* ─── Scroll Reveal ─────────────────────────────────── */
+  .reveal {
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 0.65s ease, transform 0.65s ease;
+  }
+  .reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .reveal-delay-1 { transition-delay: 0.1s; }
+  .reveal-delay-2 { transition-delay: 0.2s; }
+  .reveal-delay-3 { transition-delay: 0.3s; }
+  .reveal-delay-4 { transition-delay: 0.4s; }
+  .reveal-delay-5 { transition-delay: 0.5s; }
+
+  /* ─── Mobile ─────────────────────────────────────────── */
+  @media (max-width: 900px) {
+    .nav-links { display: none; }
+    .nav-links.open {
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 64px; left: 0; right: 0;
+      background: rgba(8,12,16,0.97);
+      padding: 24px;
+      gap: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .hamburger { display: flex; }
+    .hero-content { grid-template-columns: 1fr; gap: 40px; }
+    .hero-terminal { display: none; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .features-grid { grid-template-columns: 1fr 1fr; }
+    .steps-track { flex-direction: column; align-items: center; gap: 32px; }
+    .steps-track::before, .steps-track::after { display: none; }
+    .signal-grid { grid-template-columns: 1fr; }
+    .pricing-grid { grid-template-columns: 1fr; max-width: 440px; }
+    .browser-content { grid-template-columns: 1fr; }
+    .sc-meta { grid-template-columns: repeat(2, 1fr); }
+    .footer-inner { flex-direction: column; align-items: flex-start; }
+    .footer-links { flex-wrap: wrap; }
+    .section { padding: 64px 0; }
+  }
+  @media (max-width: 600px) {
+    .features-grid { grid-template-columns: 1fr; }
+    .stats-grid { grid-template-columns: 1fr 1fr; }
+    .sc-meta { grid-template-columns: 1fr 1fr; }
+    .sc-factor-row { flex-wrap: wrap; gap: 8px; }
+    .sc-factor-name { min-width: auto; }
+  }
+
+  /* ─── Number ticker in dial ──────────────────────────── */
+  @keyframes dialDraw {
+    from { stroke-dashoffset: 565; }
+    to { stroke-dashoffset: 73; }
+  }
+  .dial-arc {
+    stroke-dasharray: 565;
+    stroke-dashoffset: 565;
+    animation: dialDraw 1.8s ease-out forwards;
+    animation-delay: 0.3s;
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════ NAV ══════════════════════════════════ -->
+<nav id="nav">
+  <div class="nav-inner">
+    <a class="nav-logo" href="#">
+      <div class="logo-mark">
+        <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="16,2 30,9 30,23 16,30 2,23 2,9" stroke="#00F5C4" stroke-width="1.5" fill="rgba(0,245,196,0.06)"/>
+          <line x1="16" y1="2" x2="16" y2="30" stroke="#00F5C4" stroke-width="0.75" opacity="0.4"/>
+          <line x1="2" y1="9" x2="30" y2="23" stroke="#00F5C4" stroke-width="0.75" opacity="0.4"/>
+          <line x1="30" y1="9" x2="2" y2="23" stroke="#00F5C4" stroke-width="0.75" opacity="0.4"/>
+          <circle cx="16" cy="16" r="3" fill="#00F5C4"/>
+        </svg>
+      </div>
+      <div class="logo-text-wrap">
+        <span class="logo-axiom">AXIOM</span>
+        <span class="logo-terminal">TERMINAL</span>
+      </div>
+    </a>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="#features">Features</a></li>
+      <li><a href="#how">How It Works</a></li>
+      <li><a href="#signal">Signal Engine</a></li>
+      <li><a href="#pricing">Pricing</a></li>
+      <li><a href="#" class="nav-cta">Request Access</a></li>
+    </ul>
+    <div class="hamburger" id="hamburger" onclick="toggleMenu()">
+      <span></span><span></span><span></span>
+    </div>
+  </div>
+</nav>
+
+<!-- ══════════════════════════ TICKER TAPE ═══════════════════════════════ -->
+<div class="ticker-tape-wrap">
+  <div class="ticker-tape" id="tickerTape">
+    <!-- Duplicated for seamless loop -->
+    <span class="ticker-item"><span class="t-sym">MARA</span><span class="t-pos">+8.2%</span><span class="t-dot"></span><span style="color:var(--cyan)">Score: 91</span></span>
+    <span class="ticker-item"><span class="t-sym">SOUN</span><span class="t-pos">+12.4%</span><span class="t-dot"></span><span style="color:var(--cyan)">Score: 88</span></span>
+    <span class="ticker-item"><span class="t-sym">RKLB</span><span class="t-pos">+6.7%</span><span class="t-dot"></span><span style="color:var(--cyan)">Score: 84</span></span>
+    <span class="ticker-item"><span class="t-sym">BBAI</span><span class="t-pos">+4.1%</span><span class="t-dot"></span><span style="color:var(--amber)">Score: 76</span></span>
+    <span class="ticker-item"><span class="t-sym">ASTS</span><span class="t-pos">+9.3%</span><span class="t-dot"></span><span style="color:var(--cyan)">Score: 93</span></span>
+    <span class="ticker-item"><span class="t-sym">ACHR</span><span class="t-neg">-1.2%</span><span class="t-dot"></span><span style="color:var(--amber)">Score: 68</span></span>
+    <span class="ticker-item"><span class="t-sym">LUNR</span><span class="t-pos">+5.5%</span><span class="t-dot"></span><span style="color:var(--cyan)">Score: 82</span></span>
+    <span class="ticker-item"><span class="t-sym">MVIS</span><span class="t-pos">+2.8%</span><span class="t-dot"></span><span style="color:var(--amber)">Score: 71</span></span>
+    <span class="ticker-item"><span class="t-sym">RXRX</span><span class="t-neg">-0.7%</span><span class="t-dot"></span><span style="color:var(--text-dim)">Score: 54</span></span>
+    <span class="ticker-item"><span class="t-sym">IONQ</span><span class="t-pos">+7.1%</span><span class="t-dot"></span><span style="color:var(--cyan)">Score: 87</span></span>
+    <!-- Duplicate -->
+    <span class="ticker-item"><span class="t-sym">MARA</span><span class="t-pos">+8.2%</span><span class="t-dot"></span><span style="color:var(--cyan)">Score: 91</span></span>
+    <span class="ticker-item"><span class="t-sym">SOUN</span><span class="t-pos">+12.4%</span><span class="t-dot"></span><span style="color:var(--cyan)">Score: 88</span></span>
+    <span class="ticker-item"><span class="t-sym">RKLB</span><span class="t-pos">+6.7%</span><span class="t-dot"></span><span style="color:var(--cyan)">Score: 84</span></span>
+    <span class="ticker-item"><span class="t-sym">BBAI</span><span class="t-pos">+4.1%</span><span class="t-dot"></span><span style="color:var(--amber)">Score: 76</span></span>
+    <span class="ticker-item"><span class="t-sym">ASTS</span><span class="t-pos">+9.3%</span><span class="t-dot"></span><span style="color:var(--cyan)">Score: 93</span></span>
+    <span class="ticker-item"><span class="t-sym">ACHR</span><span class="t-neg">-1.2%</span><span class="t-dot"></span><span style="color:var(--amber)">Score: 68</span></span>
+    <span class="ticker-item"><span class="t-sym">LUNR</span><span class="t-pos">+5.5%</span><span class="t-dot"></span><span style="color:var(--cyan)">Score: 82</span></span>
+    <span class="ticker-item"><span class="t-sym">MVIS</span><span class="t-pos">+2.8%</span><span class="t-dot"></span><span style="color:var(--amber)">Score: 71</span></span>
+    <span class="ticker-item"><span class="t-sym">RXRX</span><span class="t-neg">-0.7%</span><span class="t-dot"></span><span style="color:var(--text-dim)">Score: 54</span></span>
+    <span class="ticker-item"><span class="t-sym">IONQ</span><span class="t-pos">+7.1%</span><span class="t-dot"></span><span style="color:var(--cyan)">Score: 87</span></span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ HERO ═════════════════════════════════ -->
+<section id="hero">
+  <div class="hero-grid"></div>
+  <div class="hero-floats">
+    <div class="float-card up">
+      <div class="fc-sym">MARA</div>
+      <div class="fc-score">Score: 91 · CONVICTION</div>
+      <div class="fc-change">↑ +8.2%</div>
+    </div>
+    <div class="float-card up">
+      <div class="fc-sym">SOUN</div>
+      <div class="fc-score">Score: 88 · BUY SIGNAL</div>
+      <div class="fc-change">↑ +12.4%</div>
+    </div>
+    <div class="float-card up">
+      <div class="fc-sym">ASTS</div>
+      <div class="fc-score">Score: 93 · CONVICTION</div>
+      <div class="fc-change">↑ +9.3%</div>
+    </div>
+    <div class="float-card up">
+      <div class="fc-sym">IONQ</div>
+      <div class="fc-score">Score: 87 · BUY SIGNAL</div>
+      <div class="fc-change">↑ +7.1%</div>
+    </div>
+    <div class="float-card down">
+      <div class="fc-sym">ACHR</div>
+      <div class="fc-score">Score: 68 · WATCHLIST</div>
+      <div class="fc-change">↓ -1.2%</div>
+    </div>
+    <div class="float-card up">
+      <div class="fc-sym">RKLB</div>
+      <div class="fc-score">Score: 84 · BUY SIGNAL</div>
+      <div class="fc-change">↑ +6.7%</div>
+    </div>
+    <div class="float-card up">
+      <div class="fc-sym">LUNR</div>
+      <div class="fc-score">Score: 82 · WATCHLIST</div>
+      <div class="fc-change">↑ +5.5%</div>
+    </div>
+  </div>
+
+  <div class="hero-content">
+    <div class="hero-left">
+      <div class="hero-badge">
+        <span class="hero-badge-dot"></span>
+        Live Beta · Invite Only
+      </div>
+      <h1 class="hero-h1">The Quant Engine Built for <em>Small-Cap Edge</em></h1>
+      <p class="hero-sub">2,000+ stocks scanned. Factor-weighted signals. Conviction buys delivered to your phone before the market moves.</p>
+      <div class="hero-ctas">
+        <a href="#pricing" class="btn-primary">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="13,2 13,9 20,9"/><path d="M20,20H4V4h10l6,6v10z"/></svg>
+          Request Access
+        </a>
+        <a href="#how" class="btn-ghost">
+          See How It Works
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </div>
+
+    <div class="hero-terminal">
+      <div class="terminal-window">
+        <div class="terminal-bar">
+          <div class="t-dot red"></div>
+          <div class="t-dot yellow"></div>
+          <div class="t-dot green"></div>
+          <div class="terminal-title">axiom-terminal — live_scan.py — 09:34 ET</div>
+        </div>
+        <div class="terminal-body">
+          <div class="t-line"><span class="t-label">TICKER</span><span class="t-val" style="font-size:18px;font-weight:700;color:#fff;">SOUN</span></div>
+          <div class="t-line"><span class="t-label">PRICE</span><span class="t-val">$4.82</span></div>
+          <div class="t-line"><span class="t-label">SCAN TIME</span><span class="t-val mono">09:34:17 ET</span></div>
+          <div class="t-line"><span class="t-label">REGIME</span><span class="t-val amber-val">MEAN REVERSION</span></div>
+          <hr class="t-divider">
+          <div class="t-score-row">
+            <div>
+              <div class="t-score-big">91</div>
+              <div class="t-label" style="font-size:10px;margin-top:4px;">COMPOSITE SCORE</div>
+            </div>
+            <div class="t-score-label">CONVICTION BUY</div>
+          </div>
+          <div class="t-factor-bar" style="margin-top:18px;">
+            <div class="t-factor-row">
+              <div class="t-factor-header"><span>Z-Score</span><span>94</span></div>
+              <div class="t-bar-track"><div class="t-bar-fill" style="--w:94%; width:94%;"></div></div>
+            </div>
+            <div class="t-factor-row">
+              <div class="t-factor-header"><span>Volume Anomaly</span><span>88</span></div>
+              <div class="t-bar-track"><div class="t-bar-fill" style="--w:88%; width:88%;"></div></div>
+            </div>
+            <div class="t-factor-row">
+              <div class="t-factor-header"><span>News Sentiment</span><span>84</span></div>
+              <div class="t-bar-track"><div class="t-bar-fill" style="--w:84%; width:84%;"></div></div>
+            </div>
+            <div class="t-factor-row">
+              <div class="t-factor-header"><span>Short Squeeze</span><span>79</span></div>
+              <div class="t-bar-track"><div class="t-bar-fill" style="--w:79%; width:79%;"></div></div>
+            </div>
+            <div class="t-factor-row">
+              <div class="t-factor-header"><span>3M Momentum</span><span>72</span></div>
+              <div class="t-bar-track"><div class="t-bar-fill" style="--w:72%; width:72%;"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════════════════ LIVE STATS BAR ════════════════════════════ -->
+<div id="stats-bar">
+  <div class="stats-grid">
+    <div class="stat-item reveal">
+      <span class="stat-num" data-target="2247">0</span>
+      <span class="stat-label">Stocks Scanned Daily</span>
+    </div>
+    <div class="stat-item reveal reveal-delay-1">
+      <span class="stat-num" data-target="94">0</span>
+      <span class="stat-label">Signals Generated Today</span>
+    </div>
+    <div class="stat-item reveal reveal-delay-2">
+      <span class="stat-num" data-target="12">0</span>
+      <span class="stat-label">Conviction Buys This Week</span>
+    </div>
+    <div class="stat-item reveal reveal-delay-3">
+      <span class="stat-num" data-target="684" data-decimal="1">0</span>
+      <span class="stat-label">Signal Accuracy (15-day)</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════ FEATURES GRID ════════════════════════════ -->
+<section id="features" class="section">
+  <div class="container">
+    <div class="reveal"><div class="section-label">Capabilities</div></div>
+    <h2 class="section-title reveal">Everything the edge requires</h2>
+    <p class="section-sub reveal">Built from first principles. Every component earns its weight — measured by Information Coefficient, not intuition.</p>
+    <div class="features-grid">
+
+      <div class="feature-card reveal">
+        <div class="feature-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00F5C4" stroke-width="2">
+            <polyline points="22,12 18,12 15,21 9,3 6,12 2,12"/>
+          </svg>
+        </div>
+        <div class="feature-title">Multi-Factor Quant Engine</div>
+        <div class="feature-desc">Z-scores, momentum, earnings surprise, and 12 more factors weighted by rolling Information Coefficient. No static weights.</div>
+      </div>
+
+      <div class="feature-card reveal reveal-delay-1">
+        <div class="feature-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00F5C4" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            <line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/>
+          </svg>
+        </div>
+        <div class="feature-title">2000+ Stock Universe</div>
+        <div class="feature-desc">Every small-cap on NYSE, NASDAQ, and AMEX scanned every cycle. No gaps. No cherry-picking. Complete coverage.</div>
+      </div>
+
+      <div class="feature-card reveal reveal-delay-2">
+        <div class="feature-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00F5C4" stroke-width="2">
+            <path d="M18 8h1a4 4 0 010 8h-1"/><path d="M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8z"/>
+            <line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/>
+          </svg>
+        </div>
+        <div class="feature-title">Conviction Buy Alerts</div>
+        <div class="feature-desc">When 4+ factors align with a catalyst, Axiom pushes a signal to your phone instantly via Pushover. Never miss a setup.</div>
+      </div>
+
+      <div class="feature-card reveal reveal-delay-1">
+        <div class="feature-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00F5C4" stroke-width="2">
+            <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/>
+            <line x1="6" y1="20" x2="6" y2="14"/><line x1="2" y1="20" x2="22" y2="20"/>
+          </svg>
+        </div>
+        <div class="feature-title">IC-Weighted Scoring</div>
+        <div class="feature-desc">Factor weights are earned, not assumed. Signals that don't predict returns lose weight automatically over rolling 20-day windows.</div>
+      </div>
+
+      <div class="feature-card reveal reveal-delay-2">
+        <div class="feature-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00F5C4" stroke-width="2">
+            <path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/>
+          </svg>
+        </div>
+        <div class="feature-title">Regime Detection</div>
+        <div class="feature-desc">Trending, mean-reverting, or high-volatility — Axiom detects the current regime and shifts factor weights accordingly in real time.</div>
+      </div>
+
+      <div class="feature-card reveal reveal-delay-3">
+        <div class="feature-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00F5C4" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12,6 12,12 16,14"/>
+          </svg>
+        </div>
+        <div class="feature-title">Factor Decay Analysis</div>
+        <div class="feature-desc">Know exactly how long each signal stays predictive. 1-day, 3-day, 5-day, 10-day IC tracked. Decay curves plotted per factor.</div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ HOW IT WORKS ════════════════════════════ -->
+<section id="how" class="section">
+  <div class="container">
+    <div class="reveal"><div class="section-label">Process</div></div>
+    <h2 class="section-title reveal">From raw data to conviction signal</h2>
+    <p class="section-sub reveal">Five stages. Every cycle. No manual intervention.</p>
+    <div class="steps-wrapper reveal">
+      <div class="steps-track">
+
+        <div class="step">
+          <div class="step-num">01</div>
+          <div>
+            <svg width="24" height="24" class="step-icon" viewBox="0 0 24 24" fill="none" stroke="#00F5C4" stroke-width="1.5">
+              <circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 010 20M12 2a15.3 15.3 0 000 20"/>
+            </svg>
+            <div class="step-title">Universe Scan</div>
+            <div class="step-desc">2,000+ stocks pulled from Finnhub, Tiingo, Yahoo Finance every cycle. Price, volume, fundamentals, options flow.</div>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-num">02</div>
+          <div>
+            <svg width="24" height="24" class="step-icon" viewBox="0 0 24 24" fill="none" stroke="#00F5C4" stroke-width="1.5">
+              <polyline points="22,12 18,12 15,21 9,3 6,12 2,12"/>
+            </svg>
+            <div class="step-title">Factor Computation</div>
+            <div class="step-desc">12 factors computed per stock: z-score, momentum, SUE, volume anomaly, sentiment, short interest, and more.</div>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-num">03</div>
+          <div>
+            <svg width="24" height="24" class="step-icon" viewBox="0 0 24 24" fill="none" stroke="#00F5C4" stroke-width="1.5">
+              <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/>
+              <line x1="6" y1="20" x2="6" y2="14"/>
+            </svg>
+            <div class="step-title">IC Weighting</div>
+            <div class="step-desc">Each factor weighted by its rolling 20-day Information Coefficient against actual forward returns.</div>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-num">04</div>
+          <div>
+            <svg width="24" height="24" class="step-icon" viewBox="0 0 24 24" fill="none" stroke="#00F5C4" stroke-width="1.5">
+              <circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/>
+            </svg>
+            <div class="step-title">Composite Score</div>
+            <div class="step-desc">0–100 score generated. Regime overlay applied. Watchlist built. Top candidates flagged for conviction filter.</div>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-num">05</div>
+          <div>
+            <svg width="24" height="24" class="step-icon" viewBox="0 0 24 24" fill="none" stroke="#F5A623" stroke-width="1.5">
+              <polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26 12,2"/>
+            </svg>
+            <div class="step-title">Conviction Filter</div>
+            <div class="step-desc">Stocks clearing all 5 conviction criteria — score, regime, catalyst, volume, sentiment — fire a Pushover alert instantly.</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════ SIGNAL ENGINE DEEP DIVE ══════════════════════ -->
+<section id="signal" class="section">
+  <div class="container">
+    <div class="reveal"><div class="section-label">Methodology</div></div>
+    <h2 class="section-title reveal">Backed by factor research, not gut feel</h2>
+    <p class="section-sub reveal">Every factor has a source, a reason it works, and a mechanism that kills it when it stops working.</p>
+    <div class="signal-grid">
+      <div class="reveal">
+        <table class="factor-table">
+          <thead>
+            <tr>
+              <th>Factor</th>
+              <th>Academic Basis</th>
+              <th>Weight Method</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Price Z-Score</td>
+              <td>Mean Reversion (De Bondt &amp; Thaler)</td>
+              <td>Rolling IC</td>
+            </tr>
+            <tr>
+              <td>3M Momentum</td>
+              <td>Jegadeesh &amp; Titman (1993)</td>
+              <td>Rolling IC</td>
+            </tr>
+            <tr>
+              <td>Earnings Surprise</td>
+              <td>SUE Score (Bernard &amp; Thomas)</td>
+              <td>Rolling IC</td>
+            </tr>
+            <tr>
+              <td>Volume Anomaly</td>
+              <td>Empirical (Blume et al.)</td>
+              <td>Rolling IC</td>
+            </tr>
+            <tr>
+              <td>Short Squeeze Signal</td>
+              <td>Proprietary composite</td>
+              <td>Rolling IC</td>
+            </tr>
+            <tr>
+              <td>News Sentiment</td>
+              <td>Claude API (NLP)</td>
+              <td>Rolling IC</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="score-panel reveal reveal-delay-2">
+        <div class="dial-wrap">
+          <svg width="220" height="220" viewBox="0 0 220 220">
+            <!-- Track -->
+            <circle cx="110" cy="110" r="90" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="12"/>
+            <!-- Arc fill -->
+            <circle cx="110" cy="110" r="90"
+              fill="none"
+              stroke="#00F5C4"
+              stroke-width="12"
+              stroke-linecap="round"
+              stroke-dasharray="565.2"
+              class="dial-arc"
+            />
+          </svg>
+          <div class="dial-center">
+            <div class="dial-num" id="dialNum">87</div>
+            <div class="dial-denom">/ 100</div>
+            <div class="dial-tag">CONVICTION BUY</div>
+          </div>
+        </div>
+        <div class="score-factors" style="width:100%;">
+          <div class="sf-row">
+            <div class="sf-header"><span class="sf-name">Z-Score (Price)</span><span class="sf-val">94</span></div>
+            <div class="sf-track"><div class="sf-fill" style="--w:94%;" data-w="94"></div></div>
+          </div>
+          <div class="sf-row">
+            <div class="sf-header"><span class="sf-name">3M Momentum</span><span class="sf-val">82</span></div>
+            <div class="sf-track"><div class="sf-fill" style="--w:82%;" data-w="82"></div></div>
+          </div>
+          <div class="sf-row">
+            <div class="sf-header"><span class="sf-name">Earnings Surprise</span><span class="sf-val">78</span></div>
+            <div class="sf-track"><div class="sf-fill" style="--w:78%;" data-w="78"></div></div>
+          </div>
+          <div class="sf-row">
+            <div class="sf-header"><span class="sf-name">Volume Anomaly</span><span class="sf-val">91</span></div>
+            <div class="sf-track"><div class="sf-fill" style="--w:91%;" data-w="91"></div></div>
+          </div>
+          <div class="sf-row">
+            <div class="sf-header"><span class="sf-name">Short Squeeze</span><span class="sf-val">86</span></div>
+            <div class="sf-track"><div class="sf-fill" style="--w:86%;" data-w="86"></div></div>
+          </div>
+          <div class="sf-row">
+            <div class="sf-header"><span class="sf-name">News Sentiment</span><span class="sf-val">84</span></div>
+            <div class="sf-track"><div class="sf-fill" style="--w:84%;" data-w="84"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════ SAMPLE SIGNAL CARD ═══════════════════════ -->
+<section id="sample" class="section">
+  <div class="container" style="text-align:center;">
+    <div class="reveal"><div class="section-label">Signal Output</div></div>
+    <h2 class="section-title reveal">What a conviction signal looks like</h2>
+    <p class="section-sub reveal" style="margin:0 auto 0;">Real output. Real format. Delivered in seconds.</p>
+  </div>
+  <div class="container">
+    <div class="signal-card-outer reveal">
+      <div class="sc-header">
+        <div>
+          <div class="sc-ticker">SOUN <span>SoundHound AI, Inc.</span></div>
+          <div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);margin-top:6px;">NYSE · Small Cap · AI / Voice Tech</div>
+        </div>
+        <div class="sc-score-wrap">
+          <div>
+            <div class="sc-score">91</div>
+            <div class="sc-score-sub">Composite Score</div>
+          </div>
+          <div class="sc-badge">CONVICTION BUY</div>
+        </div>
+      </div>
+      <div class="sc-body">
+        <div class="sc-meta">
+          <div class="sc-meta-item">
+            <div class="sc-meta-label">Current Price</div>
+            <div class="sc-meta-val">$4.82</div>
+          </div>
+          <div class="sc-meta-item">
+            <div class="sc-meta-label">Signal Time</div>
+            <div class="sc-meta-val">09:34 ET</div>
+          </div>
+          <div class="sc-meta-item">
+            <div class="sc-meta-label">Signal Date</div>
+            <div class="sc-meta-val">13 May</div>
+          </div>
+          <div class="sc-meta-item">
+            <div class="sc-meta-label">Vol vs Avg</div>
+            <div class="sc-meta-val" style="color:var(--cyan);">3.1×</div>
+          </div>
+        </div>
+
+        <div class="sc-factors">
+          <div class="sc-factors-title">Factor Breakdown</div>
+          <div class="sc-factor-row">
+            <div class="sc-factor-name">Z-Score (Price)</div>
+            <div class="sc-factor-bar-wrap">
+              <div class="sc-factor-track"><div class="sc-factor-fill" style="--w:94%;" data-w="94"></div></div>
+            </div>
+            <div class="sc-factor-score">-2.3σ</div>
+          </div>
+          <div class="sc-factor-row">
+            <div class="sc-factor-name">Volume Spike</div>
+            <div class="sc-factor-bar-wrap">
+              <div class="sc-factor-track"><div class="sc-factor-fill" style="--w:91%;" data-w="91"></div></div>
+            </div>
+            <div class="sc-factor-score">3.1×</div>
+          </div>
+          <div class="sc-factor-row">
+            <div class="sc-factor-name">News Sentiment</div>
+            <div class="sc-factor-bar-wrap">
+              <div class="sc-factor-track"><div class="sc-factor-fill" style="--w:84%;" data-w="84"></div></div>
+            </div>
+            <div class="sc-factor-score">0.84</div>
+          </div>
+          <div class="sc-factor-row">
+            <div class="sc-factor-name">Short Squeeze Setup</div>
+            <div class="sc-factor-bar-wrap">
+              <div class="sc-factor-track"><div class="sc-factor-fill" style="--w:88%;" data-w="88"></div></div>
+            </div>
+            <div class="sc-factor-score">HIGH</div>
+          </div>
+          <div class="sc-factor-row">
+            <div class="sc-factor-name">3M Momentum</div>
+            <div class="sc-factor-bar-wrap">
+              <div class="sc-factor-track"><div class="sc-factor-fill" style="--w:72%;" data-w="72"></div></div>
+            </div>
+            <div class="sc-factor-score">+18.4%</div>
+          </div>
+        </div>
+
+        <div class="sc-regime">
+          <div class="sc-regime-dot"></div>
+          <div class="sc-regime-text">
+            <span class="sc-regime-label">MEAN REVERSION ACTIVE</span>
+            <span class="sc-regime-val"> · Regime weights applied · Z-Score IC boosted 1.4×</span>
+          </div>
+        </div>
+
+        <div class="sc-rationale">
+          <strong>Signal Rationale:</strong> Extreme oversold z-score at -2.3σ with confirmed catalyst (partnership announcement) and squeeze setup on 3.1× relative volume. Sentiment score 0.84 confirms positive newsflow. Mean reversion regime active — IC-weighted score elevated.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════ DASHBOARD PREVIEW ════════════════════════ -->
+<section id="dashboard" class="section">
+  <div class="container">
+    <div class="reveal"><div class="section-label">Interface</div></div>
+    <h2 class="section-title reveal">Full situational awareness</h2>
+    <p class="section-sub reveal">Everything on one screen. Watchlist. Signals. Regime. IC tracker. No noise, no clutter.</p>
+    <div class="browser-window reveal">
+      <div class="browser-bar">
+        <div class="browser-dots">
+          <div class="t-dot red"></div>
+          <div class="t-dot yellow"></div>
+          <div class="t-dot green"></div>
+        </div>
+        <div class="browser-url">https://axiom.app/dashboard · Live Feed Active</div>
+      </div>
+      <!-- Dashboard content -->
+      <div style="background:#080C10;padding:0;">
+        <!-- Top header bar -->
+        <div style="background:#0D1117;border-bottom:1px solid rgba(255,255,255,0.06);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;">
+          <div style="font-family:var(--mono);font-size:11px;color:var(--cyan);font-weight:600;letter-spacing:2px;">AXIOM TERMINAL</div>
+          <div style="font-family:var(--mono);font-size:10px;color:var(--text-dim);">Last scan: <span style="color:#fff;">09:41:02 ET</span> · 2,247 stocks processed</div>
+          <div style="display:flex;gap:12px;">
+            <div style="font-family:var(--mono);font-size:9px;color:var(--text-dim);background:var(--cyan-dim);border:1px solid rgba(0,245,196,0.2);padding:3px 10px;">LIVE</div>
+            <div style="font-family:var(--mono);font-size:9px;color:var(--amber);background:var(--amber-dim);border:1px solid rgba(245,166,35,0.2);padding:3px 10px;">MEAN REVERSION</div>
+          </div>
+        </div>
+        <div class="browser-content">
+          <!-- Watchlist -->
+          <div class="dash-panel" style="position:relative;">
+            <span class="callout-label" style="top:-12px;left:20px;">Live Watchlist</span>
+            <div class="dash-panel-title">Top Signals · Today</div>
+            <table class="mini-table">
+              <thead>
+                <tr>
+                  <th>Symbol</th>
+                  <th>Score</th>
+                  <th>Price</th>
+                  <th>Change</th>
+                  <th>Signal</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>SOUN</td>
+                  <td><span class="mini-score score-high">91</span></td>
+                  <td>$4.82</td>
+                  <td style="color:var(--cyan);">+12.4%</td>
+                  <td style="color:var(--cyan);font-size:9px;letter-spacing:1px;">CONVICTION</td>
+                </tr>
+                <tr>
+                  <td>ASTS</td>
+                  <td><span class="mini-score score-high">88</span></td>
+                  <td>$11.34</td>
+                  <td style="color:var(--cyan);">+9.3%</td>
+                  <td style="color:var(--cyan);font-size:9px;letter-spacing:1px;">CONVICTION</td>
+                </tr>
+                <tr>
+                  <td>MARA</td>
+                  <td><span class="mini-score score-high">84</span></td>
+                  <td>$18.72</td>
+                  <td style="color:var(--cyan);">+8.2%</td>
+                  <td style="color:var(--amber);font-size:9px;letter-spacing:1px;">BUY SIGNAL</td>
+                </tr>
+                <tr>
+                  <td>IONQ</td>
+                  <td><span class="mini-score score-high">82</span></td>
+                  <td>$7.91</td>
+                  <td style="color:var(--cyan);">+7.1%</td>
+                  <td style="color:var(--amber);font-size:9px;letter-spacing:1px;">BUY SIGNAL</td>
+                </tr>
+                <tr>
+                  <td>RKLB</td>
+                  <td><span class="mini-score score-mid">77</span></td>
+                  <td>$5.43</td>
+                  <td style="color:var(--cyan);">+6.7%</td>
+                  <td style="color:var(--text-dim);font-size:9px;letter-spacing:1px;">WATCHLIST</td>
+                </tr>
+                <tr>
+                  <td>BBAI</td>
+                  <td><span class="mini-score score-mid">71</span></td>
+                  <td>$3.17</td>
+                  <td style="color:var(--cyan);">+4.1%</td>
+                  <td style="color:var(--text-dim);font-size:9px;letter-spacing:1px;">WATCHLIST</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Factor IC Chart -->
+          <div class="dash-panel" style="position:relative;">
+            <span class="callout-label" style="top:-12px;left:20px;">Factor IC Tracker</span>
+            <div class="dash-panel-title">20-Day Rolling IC · All Factors</div>
+            <div class="ic-chart" style="height:110px;gap:8px;align-items:flex-end;margin-bottom:20px;">
+              <div class="ic-bar" style="height:72%;animation-delay:0s;" data-label="Z-Score"></div>
+              <div class="ic-bar" style="height:58%;animation-delay:0.1s;" data-label="Momentum"></div>
+              <div class="ic-bar" style="height:65%;animation-delay:0.2s;" data-label="SUE"></div>
+              <div class="ic-bar" style="height:44%;animation-delay:0.3s;" data-label="Volume"></div>
+              <div class="ic-bar" style="height:80%;animation-delay:0.4s;" data-label="Squeeze"></div>
+              <div class="ic-bar" style="height:55%;animation-delay:0.5s;" data-label="Sentiment"></div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:28px;">
+              <span style="font-family:var(--mono);font-size:9px;color:var(--text-dim);background:rgba(255,255,255,0.04);padding:4px 8px;border:1px solid var(--border);">Z-Score IC: <strong style="color:var(--cyan);">0.18</strong></span>
+              <span style="font-family:var(--mono);font-size:9px;color:var(--text-dim);background:rgba(255,255,255,0.04);padding:4px 8px;border:1px solid var(--border);">Momentum IC: <strong style="color:var(--amber);">0.11</strong></span>
+              <span style="font-family:var(--mono);font-size:9px;color:var(--text-dim);background:rgba(255,255,255,0.04);padding:4px 8px;border:1px solid var(--border);">Squeeze IC: <strong style="color:var(--cyan);">0.21</strong></span>
+            </div>
+          </div>
+
+          <!-- Regime + Decay -->
+          <div class="dash-panel" style="position:relative;">
+            <span class="callout-label" style="top:-12px;left:20px;">Regime Detector</span>
+            <div class="dash-panel-title">Market Regime · Active</div>
+            <div class="regime-badge">
+              <div class="dot"></div>
+              MEAN REVERSION
+            </div>
+            <div style="font-family:var(--mono);font-size:10px;color:var(--text-dim);margin-top:14px;line-height:1.7;">
+              VIX: <span style="color:#fff;">18.4</span> ·
+              ADV/DEC: <span style="color:var(--cyan);">1.4</span> ·
+              Breadth: <span style="color:var(--amber);">NARROW</span>
+            </div>
+            <div style="margin-top:16px;">
+              <div style="font-family:var(--mono);font-size:9px;color:var(--text-dim);margin-bottom:8px;letter-spacing:1px;text-transform:uppercase;">Factor Decay (1→10 day IC)</div>
+              <div style="display:flex;gap:6px;align-items:flex-end;height:60px;">
+                <div style="flex:1;height:90%;background:var(--cyan-dim);border-top:2px solid var(--cyan);border-radius:2px 2px 0 0;"></div>
+                <div style="flex:1;height:75%;background:var(--cyan-dim);border-top:2px solid var(--cyan);border-radius:2px 2px 0 0;"></div>
+                <div style="flex:1;height:55%;background:var(--cyan-dim);border-top:2px solid var(--cyan);border-radius:2px 2px 0 0;"></div>
+                <div style="flex:1;height:38%;background:var(--cyan-dim);border-top:2px solid rgba(0,245,196,0.4);border-radius:2px 2px 0 0;"></div>
+                <div style="flex:1;height:20%;background:var(--cyan-dim);border-top:2px solid rgba(0,245,196,0.3);border-radius:2px 2px 0 0;"></div>
+              </div>
+              <div style="display:flex;gap:6px;margin-top:4px;">
+                <div style="flex:1;font-family:var(--mono);font-size:8px;color:var(--text-dim);text-align:center;">1d</div>
+                <div style="flex:1;font-family:var(--mono);font-size:8px;color:var(--text-dim);text-align:center;">3d</div>
+                <div style="flex:1;font-family:var(--mono);font-size:8px;color:var(--text-dim);text-align:center;">5d</div>
+                <div style="flex:1;font-family:var(--mono);font-size:8px;color:var(--text-dim);text-align:center;">7d</div>
+                <div style="flex:1;font-family:var(--mono);font-size:8px;color:var(--text-dim);text-align:center;">10d</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Conviction Panel -->
+          <div class="dash-panel" style="position:relative;">
+            <span class="callout-label" style="top:-12px;left:20px;">Conviction Panel</span>
+            <div class="dash-panel-title">Conviction Buys · This Week (12)</div>
+            <div class="conviction-item">
+              <div class="conv-sym">SOUN</div>
+              <div class="conv-score">91</div>
+              <div class="conv-desc">Oversold Z + Squeeze + Vol Spike</div>
+              <div class="conv-arrow">↗</div>
+            </div>
+            <div class="conviction-item">
+              <div class="conv-sym">ASTS</div>
+              <div class="conv-score">93</div>
+              <div class="conv-desc">SUE beat + Momentum + Low SI</div>
+              <div class="conv-arrow">↗</div>
+            </div>
+            <div class="conviction-item">
+              <div class="conv-sym">MARA</div>
+              <div class="conv-score">88</div>
+              <div class="conv-desc">BTC correlation + Vol + Sentiment</div>
+              <div class="conv-arrow">↗</div>
+            </div>
+            <div class="conviction-item">
+              <div class="conv-sym">IONQ</div>
+              <div class="conv-score">87</div>
+              <div class="conv-desc">Catalyst + Z-Score + Squeeze</div>
+              <div class="conv-arrow">↗</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ PRICING ════════════════════════════════ -->
+<section id="pricing" class="section">
+  <div class="container" style="text-align:center;">
+    <div class="reveal"><div class="section-label">Access</div></div>
+    <h2 class="section-title reveal">Built for serious traders</h2>
+    <p class="section-sub reveal" style="margin:0 auto 0;">Invite-only beta. Limited seats. No onboarding calls, no demos — just access.</p>
+  </div>
+  <div class="container">
+    <div class="pricing-grid">
+      <!-- Analyst -->
+      <div class="pricing-card reveal">
+        <div class="pricing-tier">Analyst</div>
+        <div class="pricing-num">
+          <sup>$</sup>79<sub>/mo</sub>
+        </div>
+        <div class="pricing-divider"></div>
+        <ul class="pricing-features">
+          <li>2,000+ stock universe scan</li>
+          <li>Daily scan cycles</li>
+          <li>Pushover conviction alerts</li>
+          <li>Live watchlist dashboard</li>
+          <li>Composite score (0–100)</li>
+          <li>Basic regime detection</li>
+        </ul>
+        <a href="#" class="btn-ghost" style="width:100%;justify-content:center;">Request Access</a>
+        <div class="pricing-note">Invite only · No credit card until approved</div>
+      </div>
+      <!-- Quant -->
+      <div class="pricing-card featured reveal reveal-delay-2">
+        <div class="pricing-badge">Most Popular</div>
+        <div class="pricing-tier" style="color:var(--cyan);">Quant</div>
+        <div class="pricing-num" style="color:var(--cyan);">
+          <sup style="color:var(--text-dim);">$</sup>149<sub style="color:var(--text-dim);">/mo</sub>
+        </div>
+        <div class="pricing-divider" style="background:rgba(0,245,196,0.2);"></div>
+        <ul class="pricing-features">
+          <li>Everything in Analyst</li>
+          <li class="featured-feat">IC tracker per factor</li>
+          <li class="featured-feat">Factor decay curves (1–10d)</li>
+          <li class="featured-feat">Full regime detection engine</li>
+          <li class="featured-feat">Raw signal export (CSV/JSON)</li>
+          <li class="featured-feat">API access (REST)</li>
+        </ul>
+        <a href="#" class="btn-primary" style="width:100%;justify-content:center;">Request Access</a>
+        <div class="pricing-note">Invite only · Limited beta seats available</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ FOOTER ═════════════════════════════════ -->
+<footer id="footer">
+  <div class="footer-inner">
+    <div>
+      <div class="footer-logo">
+        <div class="logo-mark" style="width:24px;height:24px;">
+          <svg viewBox="0 0 32 32" fill="none">
+            <polygon points="16,2 30,9 30,23 16,30 2,23 2,9" stroke="#00F5C4" stroke-width="1.5" fill="rgba(0,245,196,0.06)"/>
+            <circle cx="16" cy="16" r="3" fill="#00F5C4"/>
+          </svg>
+        </div>
+        <div class="logo-text-wrap">
+          <span class="logo-axiom" style="font-size:14px;">AXIOM</span>
+          <span class="logo-terminal" style="font-size:11px;">TERMINAL</span>
+        </div>
+      </div>
+      <div class="footer-tagline">Quantitative edge for the independent trader.</div>
+    </div>
+    <ul class="footer-links">
+      <li><a href="#features">Features</a></li>
+      <li><a href="#how">How It Works</a></li>
+      <li><a href="#signal">Signal Engine</a></li>
+      <li><a href="#pricing">Pricing</a></li>
+      <li><a href="#">Docs</a></li>
+    </ul>
+    <div class="footer-social">
+      <a href="#" class="social-link" title="Twitter / X">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+        </svg>
+      </a>
+      <a href="#" class="social-link" title="GitHub">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
+        </svg>
+      </a>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <p class="disclaimer">Axiom Terminal is not financial advice. All signals are for informational purposes only. Past signal performance does not guarantee future results. Trading small-cap equities involves substantial risk of loss.</p>
+  </div>
+</footer>
+
+<!-- ════════════════════════════ JAVASCRIPT ══════════════════════════════ -->
+<script>
+// ── Nav scroll behavior ───────────────────────────────────────────────
+const nav = document.getElementById('nav');
+window.addEventListener('scroll', () => {
+  nav.classList.toggle('scrolled', window.scrollY > 20);
+});
+
+// ── Mobile menu ───────────────────────────────────────────────────────
+function toggleMenu() {
+  document.getElementById('navLinks').classList.toggle('open');
+}
+
+// ── Intersection Observer for reveal animations ────────────────────────
+const revealEls = document.querySelectorAll('.reveal');
+const revealObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('visible');
+    }
+  });
+}, { threshold: 0.12 });
+revealEls.forEach(el => revealObserver.observe(el));
+
+// ── Count-up animation ────────────────────────────────────────────────
+function countUp(el, target, duration, isDecimal) {
+  const start = performance.now();
+  const update = (time) => {
+    const elapsed = time - start;
+    const progress = Math.min(elapsed / duration, 1);
+    const eased = 1 - Math.pow(1 - progress, 3); // ease out cubic
+    const value = eased * target;
+    if (isDecimal) {
+      el.textContent = (value / 10).toFixed(1) + '%';
+    } else {
+      el.textContent = Math.floor(value).toLocaleString();
+    }
+    if (progress < 1) requestAnimationFrame(update);
+  };
+  requestAnimationFrame(update);
+}
+
+const statsBar = document.getElementById('stats-bar');
+let statsAnimated = false;
+const statsObserver = new IntersectionObserver((entries) => {
+  if (entries[0].isIntersecting && !statsAnimated) {
+    statsAnimated = true;
+    document.querySelectorAll('.stat-num').forEach(el => {
+      const target = parseInt(el.dataset.target);
+      const isDecimal = el.dataset.decimal === '1';
+      countUp(el, target, 1800, isDecimal);
+    });
+  }
+}, { threshold: 0.4 });
+statsObserver.observe(statsBar);
+
+// ── Score bars in signal engine — animate on scroll ───────────────────
+const sfFills = document.querySelectorAll('.sf-fill');
+const sfObserver = new IntersectionObserver((entries) => {
+  if (entries[0].isIntersecting) {
+    sfFills.forEach(fill => fill.classList.add('loaded'));
+    sfObserver.disconnect();
+  }
+}, { threshold: 0.3 });
+if (sfFills.length) sfObserver.observe(sfFills[0].closest('section') || document.getElementById('signal'));
+
+// ── Signal card bars — animate on scroll ─────────────────────────────
+const scFills = document.querySelectorAll('.sc-factor-fill');
+const scObserver = new IntersectionObserver((entries) => {
+  if (entries[0].isIntersecting) {
+    scFills.forEach(fill => fill.classList.add('loaded'));
+    scObserver.disconnect();
+  }
+}, { threshold: 0.3 });
+if (scFills.length) scObserver.observe(document.getElementById('sample'));
+
+// ── Smooth anchor scrolling ───────────────────────────────────────────
+document.querySelectorAll('a[href^="#"]').forEach(a => {
+  a.addEventListener('click', e => {
+    const href = a.getAttribute('href');
+    if (href === '#') return;
+    const target = document.querySelector(href);
+    if (target) {
+      e.preventDefault();
+      const offset = 92;
+      const top = target.getBoundingClientRect().top + window.scrollY - offset;
+      window.scrollTo({ top, behavior: 'smooth' });
+      // close mobile menu
+      document.getElementById('navLinks').classList.remove('open');
+    }
+  });
+});
+
+// ── Hero: subtle parallax on mouse move ──────────────────────────────
+const hero = document.getElementById('hero');
+hero.addEventListener('mousemove', e => {
+  const { clientX, clientY } = e;
+  const cx = window.innerWidth / 2;
+  const cy = window.innerHeight / 2;
+  const dx = (clientX - cx) / cx;
+  const dy = (clientY - cy) / cy;
+  const grid = hero.querySelector('.hero-grid');
+  if (grid) {
+    grid.style.transform = `translate(${dx * 8}px, ${dy * 8}px)`;
+  }
+});
+
+// ── Ticker tape: ensure seamless loop ────────────────────────────────
+// Width of half the tape (since we duplicated content)
+// CSS animation handles this via translateX(-50%)
+
+// ── Add subtle glow to any hovered feature card ───────────────────────
+document.querySelectorAll('.feature-card').forEach(card => {
+  card.addEventListener('mouseenter', () => {
+    card.style.boxShadow = '0 8px 32px rgba(0,0,0,0.4), inset 0 0 30px rgba(0,245,196,0.04)';
+  });
+  card.addEventListener('mouseleave', () => {
+    card.style.boxShadow = '';
+  });
+});
+
+// ── Number dial animation ──────────────────────────────────────────────
+const dialSection = document.getElementById('signal');
+let dialAnimated = false;
+const dialObserver = new IntersectionObserver((entries) => {
+  if (entries[0].isIntersecting && !dialAnimated) {
+    dialAnimated = true;
+    const dialNum = document.getElementById('dialNum');
+    let n = 0;
+    const target = 87;
+    const interval = setInterval(() => {
+      n = Math.min(n + 2, target);
+      dialNum.textContent = n;
+      if (n >= target) clearInterval(interval);
+    }, 25);
+  }
+}, { threshold: 0.4 });
+if (dialSection) dialObserver.observe(dialSection);
+
+// ── Periodic "new signal" flash effect on terminal ────────────────────
+function flashTerminal() {
+  const scoreEl = document.querySelector('.t-score-big');
+  if (!scoreEl) return;
+  const scores = [91, 87, 93, 88, 82];
+  const tickers = ['SOUN', 'MARA', 'ASTS', 'IONQ', 'RKLB'];
+  let i = 0;
+  setInterval(() => {
+    i = (i + 1) % scores.length;
+    const tickerEl = document.querySelector('.t-line .t-val[style*="18px"]');
+    if (tickerEl) {
+      tickerEl.style.opacity = '0';
+      scoreEl.style.opacity = '0';
+      setTimeout(() => {
+        if (tickerEl) tickerEl.textContent = tickers[i];
+        scoreEl.textContent = scores[i];
+        if (tickerEl) tickerEl.style.opacity = '1';
+        scoreEl.style.opacity = '1';
+      }, 300);
+    }
+  }, 4000);
+}
+flashTerminal();
+</script>
+</body>
+</html>
